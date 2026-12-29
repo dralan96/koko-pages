@@ -52,7 +52,10 @@ p{color:var(--mute);font-size:.9rem}
 
 <h2>All sessions by page</h2>
 <table id="list"></table>
-<p><button id="copy">Copy backup</button></p>
+<h2>Backup</h2>
+<div class="row"><button id="bsave">Save backup</button><button id="bload">Load backup</button></div>
+<input id="file" type="file" accept=".txt,text/plain" hidden>
+<p id="bmsg" role="status"></p>
 <script>
 let log=[],cfg={order:'scene',dir:'1',per:'2'};
 try{const d=JSON.parse(localStorage.getItem('koko')||'null');if(d){log=d.log;cfg=d.cfg}}catch(e){}
@@ -93,8 +96,28 @@ $('add').onclick=()=>{
 ['s','h'].forEach(k=>$(k).onchange=()=>$('t').value='1');
 ['order','dir','per'].forEach(k=>{$(k).value=cfg[k];$(k).oninput=()=>{cfg[k]=$(k).value;save();draw()}});
 $('fs').oninput=$('ft').oninput=draw;
-$('copy').onclick=()=>{const txt=log.map(x=>[x.s,x.h,x.t].join(',')).join('\n');
- navigator.clipboard.writeText(txt).then(()=>$('copy').textContent='Copied',()=>$('copy').textContent='Copy not available here')};
+$('bsave').onclick=async()=>{
+ const d=new Date(),z=n=>String(n).padStart(2,'0');
+ const name=`koko-backup-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.txt`;
+ const f=new File([JSON.stringify({log,cfg})],name,{type:'text/plain'});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){
+  try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')$('bmsg').textContent='Could not save the backup. Try again.'}
+  return}
+ const u=URL.createObjectURL(f),l=document.createElement('a');l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),5000);
+};
+$('bload').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+ const f=$('file').files[0];if(!f)return;
+ try{
+  const d=JSON.parse(await f.text());
+  if(!Array.isArray(d.log)||!d.log.every(x=>x&&['s','h','t'].every(k=>typeof x[k]==='string')))throw 0;
+  if(!log.length||confirm(`Replace the ${log.length} sessions in the app with the ${d.log.length} in this backup?`)){
+   log=d.log;cfg={...cfg,...d.cfg};['order','dir','per'].forEach(k=>$(k).value=cfg[k]);
+   $('bmsg').textContent=`Loaded ${log.length} sessions.`;save();draw();
+  }
+ }catch(e){$('bmsg').textContent='That file is not a Koko backup.'}
+ $('file').value='';
+};
 draw();
 let last=$('fs'),abc=false;
 ['fs','s','h'].forEach(k=>$(k).addEventListener('focus',()=>last=$(k)));
