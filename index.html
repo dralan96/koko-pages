@@ -38,6 +38,7 @@ p{color:var(--mute);font-size:.9rem}
 <label>Shot<input id="h" inputmode="numeric" autocapitalize="characters" placeholder="optional"></label>
 <label>Take<input id="t" inputmode="numeric" value="1"></label>
 </div>
+<button id="kb2">Switch to letters</button>
 <button class="main" id="add">Add session</button>
 <p id="msg" role="status"></p>
 
@@ -97,9 +98,12 @@ $('copy').onclick=()=>{const txt=log.map(x=>[x.s,x.h,x.t].join(',')).join('\n');
 draw();
 let last=$('fs'),abc=false;
 ['fs','s','h'].forEach(k=>$(k).addEventListener('focus',()=>last=$(k)));
-$('kb').onpointerdown=e=>e.preventDefault();
-$('kb').onclick=()=>{abc=!abc;['fs','s','h'].forEach(k=>$(k).inputMode=abc?'text':'numeric');
- $('kb').textContent=abc?'Switch to numbers':'Switch to letters';last.blur();last.focus()};
+[['kb',['fs']],['kb2',['s','h']]].forEach(([id,ids])=>{
+ $(id).onpointerdown=e=>e.preventDefault();
+ $(id).onclick=()=>{abc=!abc;['fs','s','h'].forEach(k=>$(k).inputMode=abc?'text':'numeric');
+  ['kb','kb2'].forEach(b=>$(b).textContent=abc?'Switch to numbers':'Switch to letters');
+  const f=ids.includes(last.id)?last:$(ids[0]);f.blur();f.focus()};
+});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>$('msg').textContent='Ready to work offline.').catch(()=>$('msg').textContent='Offline mode failed to start.');
 </script>
 </body></html>
