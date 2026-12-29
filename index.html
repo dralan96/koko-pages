@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Koko page finder</title>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="claude:search" content="A page finder for video assist playback. Log each recorded session by scene, shot and take, then type a scene and take to see which browser page it is on. Large type, made for phones.">
+<style>
+:root{--bg:#eef0ee;--card:#fff;--ink:#15201d;--mute:#56645f;--line:#c6ceca;--hit:#ffc53d;--on:#15201d;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101715;--card:#1b2522;--ink:#edf3f0;--mute:#9cada7;--line:#37453f;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101715;--card:#1b2522;--ink:#edf3f0;--mute:#9cada7;--line:#37453f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:14px;max-width:520px;margin:auto}
+h1{font-size:1.25rem;margin:0 0 10px}h2{font-size:1rem;margin:22px 0 8px}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+label{font-size:.85rem;color:var(--mute);display:block}
+input,select,button{font:inherit;width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+button{font-weight:600}
+.main{background:var(--ink);color:var(--bg);margin-top:8px}
+#out{margin-top:10px}
+.res{background:var(--hit);color:#15201d;border-radius:10px;padding:10px 14px;margin-bottom:8px}
+.res b{font-size:3rem;line-height:1.1;display:block}
+table{width:100%;border-collapse:collapse}td{padding:7px 4px;border-bottom:1px solid var(--line)}
+td button{width:auto;padding:4px 10px}
+p{color:var(--mute);font-size:.9rem}
+</style></head><body>
+<h1>Koko page finder</h1>
+<div class="row">
+<label>Scene<input id="fs" autocapitalize="characters"></label>
+<label>Take<input id="ft" inputmode="numeric"></label>
+</div>
+<div id="out" aria-live="polite"></div>
+
+<h2>Add a session</h2>
+<div class="row">
+<label>Scene<input id="s" autocapitalize="characters"></label>
+<label>Shot<input id="h" autocapitalize="characters" placeholder="optional"></label>
+<label>Take<input id="t" inputmode="numeric" value="1"></label>
+</div>
+<button class="main" id="add">Add session</button>
+<p id="msg" role="status"></p>
+
+<h2>Match the Koko browser</h2>
+<div class="row">
+<label>Order on the Koko<select id="order"><option value="scene">Scene, shot, take</option><option value="rec">Order recorded</option></select></label>
+<label>Direction<select id="dir"><option value="1">Lowest or oldest first</option><option value="-1">Highest or newest first</option></select></label>
+<label>Per page<input id="per" inputmode="numeric" value="2"></label>
+</div>
+<p>Page numbers are for the unfiltered Sessions tab. Log every session on the drive, including false starts, and remove any you delete on the Koko.</p>
+
+<h2>All sessions by page</h2>
+<table id="list"></table>
+<p><button id="copy">Copy backup</button></p>
+<script>
+let log=[],cfg={order:'scene',dir:'1',per:'2'};
+try{const d=JSON.parse(localStorage.getItem('koko')||'null');if(d){log=d.log;cfg=d.cfg}}catch(e){}
+const $=id=>document.getElementById(id);
+const norm=v=>v.trim().toUpperCase();
+const cmp=(a,b)=>a.localeCompare(b,undefined,{numeric:true});
+function save(){try{localStorage.setItem('koko',JSON.stringify({log,cfg}))}catch(e){$('msg').textContent='Could not save on this device. Copy a backup.'}}
+function sorted(){
+ const a=log.map((x,i)=>({...x,i}));
+ if(cfg.order==='scene')a.sort((x,y)=>cmp(x.s,y.s)||cmp(x.h,y.h)||cmp(x.t,y.t)||x.i-y.i);
+ if(cfg.dir==='-1')a.reverse();
+ const n=Math.max(1,parseInt(cfg.per)||2);
+ return a.map((x,k)=>({...x,page:Math.floor(k/n)+1,pos:k%n+1}));
+}
+const name=x=>'Scene '+x.s+(x.h?', shot '+x.h:'')+', take '+x.t;
+function el(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
+function draw(){
+ const a=sorted(),s=norm($('fs').value),t=norm($('ft').value),out=$('out');
+ out.replaceChildren();
+ if(s){
+  const m=a.filter(x=>x.s===s&&(!t||x.t===t));
+  if(!m.length)out.append(el('p','Not in your log. Check the number or add the session below.'));
+  m.slice(0,6).forEach(x=>{const d=el('div','');d.className='res';d.append(el('b','Page '+x.page),el('span',name(x)+'. Number '+x.pos+' on that page.'));out.append(d)});
+  if(m.length>6)out.append(el('p','Enter a take to narrow down.'));
+ }
+ const tb=$('list');tb.replaceChildren();
+ if(!a.length)tb.append(el('caption','No sessions yet. Add your first one above.'));
+ a.forEach(x=>{const r=el('tr',''),b=el('button','Remove'),c=el('td','');
+  b.onclick=()=>{if(b.textContent==='Remove'){b.textContent='Confirm';return}log.splice(x.i,1);save();draw()};
+  c.append(b);r.append(el('td','p. '+x.page),el('td',name(x)),c);tb.append(r)});
+}
+$('add').onclick=()=>{
+ const x={s:norm($('s').value),h:norm($('h').value),t:norm($('t').value)};
+ if(!x.s||!x.t){$('msg').textContent='Enter a scene and a take.';return}
+ log.push(x);$('msg').textContent='Added '+name(x)+'.';
+ $('t').value=/^\d+$/.test(x.t)?+x.t+1:'';save();draw();
+};
+['s','h'].forEach(k=>$(k).onchange=()=>$('t').value='1');
+['order','dir','per'].forEach(k=>{$(k).value=cfg[k];$(k).oninput=()=>{cfg[k]=$(k).value;save();draw()}});
+$('fs').oninput=$('ft').oninput=draw;
+$('copy').onclick=()=>{const txt=log.map(x=>[x.s,x.h,x.t].join(',')).join('\n');
+ navigator.clipboard.writeText(txt).then(()=>$('copy').textContent='Copied',()=>$('copy').textContent='Copy not available here')};
+draw();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>$('msg').textContent='Ready to work offline.').catch(()=>$('msg').textContent='Offline mode failed to start.');
+</script>
+</body></html>
